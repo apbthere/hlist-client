@@ -155,3 +155,24 @@ describe("adding a product from a page", () => {
     expect(storeForLink(stores, undefined)).toBeNull();
   });
 });
+
+describe("the product waiting for its list", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("survives reloads until its sheet closes (a new service worker reloads the page)", async () => {
+    const first = await import("../src/lib/addFromPage");
+    first.setPendingProduct(7, { name: "Puff Pastry Sheets", brand: "Pepperidge Farm" });
+    expect(first.takePendingProduct(7)).toEqual({ name: "Puff Pastry Sheets", brand: "Pepperidge Farm" });
+    expect(first.takePendingProduct(7)).toBeNull(); // once per page load
+
+    vi.resetModules();
+    const reloaded = await import("../src/lib/addFromPage");
+    expect(reloaded.takePendingProduct(8)).toBeNull();
+    expect(reloaded.takePendingProduct(7)).toEqual({ name: "Puff Pastry Sheets", brand: "Pepperidge Farm" });
+    reloaded.finishPendingProduct();
+
+    vi.resetModules();
+    const again = await import("../src/lib/addFromPage");
+    expect(again.takePendingProduct(7)).toBeNull();
+  });
+});

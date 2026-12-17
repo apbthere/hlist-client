@@ -108,7 +108,7 @@
       <photo-viewer v-if="viewing?.photoId" :src="photoUrl(viewing.photoId)" :title="viewing.itemName" @close="viewing = null" />
     </ion-modal>
 
-    <ion-modal :is-open="editorOpen" :presenting-element="presentingElement" @did-dismiss="editorOpen = false">
+    <ion-modal :is-open="editorOpen" :presenting-element="presentingElement" @did-dismiss="editorClosed">
       <item-editor-sheet
         :key="editorKey"
         :list-id="listId"
@@ -147,7 +147,7 @@ import { storeIconUrl } from "../lib/stores";
 import { capitalizeWords, countToBuy, groupByDepartment } from "../lib/items";
 import { cachedList, findList, forgetList } from "../lib/listCache";
 import { debounced, subscribe } from "../lib/live";
-import { takePendingProduct, type ProductFromPage } from "../lib/addFromPage";
+import { finishPendingProduct, takePendingProduct, type ProductFromPage } from "../lib/addFromPage";
 
 /** How long a just-checked item stays in place before moving to Completed, as in Reminders. */
 const SETTLE_MS = 900;
@@ -430,6 +430,11 @@ function add(product: ProductFromPage | null = null): void {
   editing.value = null;
   editorKey.value++;
   editorOpen.value = true;
+}
+
+function editorClosed(): void {
+  editorOpen.value = false;
+  if (fromPage.value) finishPendingProduct();
 }
 
 function edit(item: ListItem): void {
