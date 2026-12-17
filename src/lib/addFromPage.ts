@@ -140,16 +140,46 @@ export function newestFirst(lists: ShoppingList[]): ShoppingList[] {
   return [...lists].sort((a, b) => b.shoppingListId - a.shoppingListId);
 }
 
-// The product waiting for its list's screen to open the New Item sheet.
-let pending: { listId: number; product: ProductFromPage } | null = null;
+// The product waiting for its list's screen to open the New Item sheet. It stays in sessionStorage until that sheet
+// closes, because the page can reload meanwhile: the first time HList opens after a deploy, the new service worker
+// takes over and reloads the page (registerType "autoUpdate"), by then on the list's screen, often with the sheet
+// already open. The reloaded page then opens the sheet again.
+const PENDING_KEY = "hlist.pendingProduct";
+type Pending = { listId: number; product: ProductFromPage };
+let pending: Pending | null = readStoredPending();
+
+function readStoredPending(): Pending | null {
+  try {
+    const stored = sessionStorage.getItem(PENDING_KEY);
+    return stored ? (JSON.parse(stored) as Pending) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function setPendingProduct(listId: number, product: ProductFromPage): void {
   pending = { listId, product };
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+  } catch {
+    // Storage unavailable: the product only waits in memory.
+  }
 }
 
+/** The product for this list's New Item sheet, once per page load; call finishPendingProduct when the sheet closes. */
 export function takePendingProduct(listId: number): ProductFromPage | null {
   if (pending?.listId !== listId) return null;
   const { product } = pending;
   pending = null;
   return product;
+}
+
+/** The New Item sheet for the product closed (saved or not): a reload no longer opens it. */
+export function finishPendingProduct(): void {
+  pending = null;
+  try {
+    sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Storage unavailable.
+  }
 }
