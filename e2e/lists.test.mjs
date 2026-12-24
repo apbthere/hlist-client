@@ -39,3 +39,21 @@ test("a signed-in user sees their lists, newest first", async () => {
     await browser.close();
   }
 });
+
+test("marking a list as done goes back to the lists", async () => {
+  const { browser, page, errors } = await openBrowser();
+  try {
+    await signUp(page);
+    const created = await apiFetch(page, "/api/shopping-lists", { method: "POST", body: { name: "Aldi run" } });
+    const listId = created.body.shoppingListId;
+    await page.goto(`${baseUrl}/app/lists/${listId}`);
+    await page.getByLabel("List options").click();
+    await page.getByRole("button", { name: "Mark List as Done" }).click();
+    await page.waitForURL(/\/app\/lists$/);
+    const list = (await apiFetch(page, "/api/shopping-lists?page=0&size=100")).body.content.find((candidate) => candidate.shoppingListId === listId);
+    assert.equal(list.completed, true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

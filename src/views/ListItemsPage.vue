@@ -407,7 +407,10 @@ async function setListCompleted(completed: boolean): Promise<void> {
     list.value.completed = completed;
   } catch (error) {
     await showError(error, "Couldn't Update List");
+    return;
   }
+  // A done list is a past trip: go back to the lists instead of staying on it.
+  if (completed) router.navigate("/lists", "back", "replace");
 }
 
 async function remove(item: ListItem, sliding?: HTMLIonItemSlidingElement): Promise<void> {
